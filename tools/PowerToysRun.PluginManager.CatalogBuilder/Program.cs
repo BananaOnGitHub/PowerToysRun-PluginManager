@@ -18,6 +18,7 @@ if (!string.IsNullOrWhiteSpace(token))
 }
 
 var collected = new List<RawCatalogEntry>();
+var sourceDownloader = new CatalogSourceDownloader(httpClient);
 foreach (var source in configuration.Sources)
 {
     Console.WriteLine($"Reading {source.Name}...");
@@ -38,7 +39,10 @@ foreach (var source in configuration.Sources)
         throw new InvalidDataException($"Source '{source.Id}' does not define a URL.");
     }
 
-    var markdown = await httpClient.GetStringAsync(source.Url);
+    var markdown = await sourceDownloader.GetStringAsync(source.Url,
+        (attempt, delay, error) => Console.WriteLine(
+            $"Source '{source.Name}' temporarily unavailable ({error.Message}). " +
+            $"Retry {attempt}/3 in {delay.TotalSeconds:0} seconds."));
     collected.AddRange(source.Format switch
     {
         "table" => MarkdownCatalogParser.ParseTables(markdown, source),
